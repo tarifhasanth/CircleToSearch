@@ -1,0 +1,30 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unzip newest zip
+        run: |
+          ZIP=$(git log --diff-filter=AM --name-only --pretty=format: -- '*.zip' | while IFS= read -r f; do if [ -f "$f" ]; then echo "$f"; break; fi; done)
+          test -n "$ZIP" || { echo "No zip file found"; exit 1; }
+          echo "Using $ZIP"
+          unzip -o -q "$ZIP" -d work
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        run: |
+          cd "$(dirname "$(find work -name 'settings.gradle*' | head -1)")"
+          gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircleSearch-APK
+          path: work/**/build/outputs/apk/debug/*.apk
